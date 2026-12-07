@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "Casa em Dia",
+    "slug": "casa-em-dia",
+    "scheme": "casaemdia",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7F5F0"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "br.com.casaemdia"
+    },
+    "android": {
+      "package": "br.com.casaemdia",
+      "adaptiveIcon": {
+        "backgroundColor": "#1F6F5C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#1F6F5C",
+          "defaultChannel": "despesas"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Casa em Dia usa suas fotos para anexar comprovantes.",
+          "cameraPermission": "O Casa em Dia usa a câmera para fotografar comprovantes."
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "COLE_AQUI_O_PROJECT_ID_DO_EAS"
+      }
+    }
+  }
+}

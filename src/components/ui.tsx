@@ -1,0 +1,371 @@
+import { Ionicons } from "@expo/vector-icons";
+import type { ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  type PressableProps,
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputProps,
+  View,
+  type ViewStyle,
+} from "react-native";
+
+import { type IconName } from "@/lib/types";
+import { MIN_TOUCH, radius, space, type Theme, useTheme } from "@/lib/theme";
+
+// ---------------------------------------------------------------------------
+// Texto
+// ---------------------------------------------------------------------------
+
+export function Title({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <Text accessibilityRole="header" style={[styles.title, { color: t.text }]}>
+      {children}
+    </Text>
+  );
+}
+
+export function Label({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return <Text style={[styles.label, { color: t.muted }]}>{children}</Text>;
+}
+
+export function Muted({ children, style }: { children: ReactNode; style?: object }) {
+  const t = useTheme();
+  return <Text style={[{ color: t.muted, fontSize: 14 }, style]}>{children}</Text>;
+}
+
+// ---------------------------------------------------------------------------
+// Botões
+// ---------------------------------------------------------------------------
+
+type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+
+export function Button({
+  title,
+  onPress,
+  variant = "primary",
+  loading,
+  disabled,
+  icon,
+  style,
+  accessibilityHint,
+}: {
+  title: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  loading?: boolean;
+  disabled?: boolean;
+  icon?: IconName;
+  style?: ViewStyle;
+  accessibilityHint?: string;
+}) {
+  const t = useTheme();
+  const palette = buttonPalette(t, variant);
+  const inactive = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      accessibilityHint={accessibilityHint}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: palette.bg, borderColor: palette.border, opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
+        style,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={palette.fg} />
+      ) : (
+        <>
+          {icon && <Ionicons name={icon} size={20} color={palette.fg} />}
+          <Text style={[styles.buttonText, { color: palette.fg }]}>{title}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+function buttonPalette(t: Theme, v: ButtonVariant) {
+  switch (v) {
+    case "primary":
+      return { bg: t.primary, fg: t.primaryText, border: t.primary };
+    case "secondary":
+      return { bg: t.card, fg: t.text, border: t.border };
+    case "danger":
+      return { bg: t.dangerSoft, fg: t.danger, border: t.dangerSoft };
+    case "ghost":
+      return { bg: "transparent", fg: t.primary, border: "transparent" };
+  }
+}
+
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  color,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  color?: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Ionicons name={icon} size={24} color={color ?? t.text} />
+    </Pressable>
+  );
+}
+
+export function Fab({ onPress, label }: { onPress: () => void; label: string }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.fab,
+        { backgroundColor: t.primary, transform: [{ scale: pressed ? 0.96 : 1 }] },
+      ]}
+    >
+      <Ionicons name="add" size={28} color={t.primaryText} />
+    </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Formulário
+// ---------------------------------------------------------------------------
+
+export function Field({
+  label,
+  hint,
+  error,
+  ...props
+}: TextInputProps & { label: string; hint?: string; error?: string | null }) {
+  const t = useTheme();
+  return (
+    <View style={styles.field}>
+      <Label>{label}</Label>
+      <TextInput
+        accessibilityLabel={label}
+        accessibilityHint={hint}
+        placeholderTextColor={t.muted}
+        {...props}
+        style={[
+          styles.input,
+          { backgroundColor: t.card, color: t.text, borderColor: error ? t.danger : t.border },
+          props.multiline && { minHeight: 88, textAlignVertical: "top" },
+          props.style,
+        ]}
+      />
+      {error ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: t.danger, fontSize: 13 }}>
+          {error}
+        </Text>
+      ) : hint ? (
+        <Muted style={{ fontSize: 13 }}>{hint}</Muted>
+      ) : null}
+    </View>
+  );
+}
+
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; tone?: "warning" }[];
+  onChange: (v: T) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={styles.field}>
+      <Label>{label}</Label>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segmented, { borderColor: t.border, backgroundColor: t.card }]}>
+        {options.map((o) => {
+          const selected = o.value === value;
+          const bg = selected ? (o.tone === "warning" ? t.warningSoft : t.primarySoft) : "transparent";
+          const fg = selected ? (o.tone === "warning" ? t.warning : t.primary) : t.text;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => onChange(o.value)}
+              style={[styles.segment, { backgroundColor: bg }]}
+            >
+              <Text style={{ color: fg, fontWeight: selected ? "700" : "500", fontSize: 15 }}>
+                {o.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export function Chip({
+  label,
+  icon,
+  selected,
+  onPress,
+}: {
+  label: string;
+  icon?: IconName;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        {
+          backgroundColor: selected ? t.primarySoft : t.card,
+          borderColor: selected ? t.primary : t.border,
+        },
+      ]}
+    >
+      {icon && <Ionicons name={icon} size={18} color={selected ? t.primary : t.muted} />}
+      <Text style={{ color: selected ? t.primary : t.text, fontWeight: selected ? "700" : "500" }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Estrutura
+// ---------------------------------------------------------------------------
+
+export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }, style]}>
+      {children}
+    </View>
+  );
+}
+
+export function Badge({ text, tone = "neutral" }: { text: string; tone?: "neutral" | "warning" | "success" | "danger" }) {
+  const t = useTheme();
+  const map = {
+    neutral: { bg: t.border, fg: t.text },
+    warning: { bg: t.warningSoft, fg: t.warning },
+    success: { bg: t.primarySoft, fg: t.success },
+    danger: { bg: t.dangerSoft, fg: t.danger },
+  }[tone];
+  return (
+    <View style={[styles.badge, { backgroundColor: map.bg }]}>
+      <Text style={{ color: map.fg, fontSize: 12, fontWeight: "700" }}>{text}</Text>
+    </View>
+  );
+}
+
+export function EmptyState({ icon, title, text }: { icon: IconName; title: string; text: string }) {
+  const t = useTheme();
+  return (
+    <View style={styles.empty}>
+      <Ionicons name={icon} size={40} color={t.muted} />
+      <Text style={{ color: t.text, fontSize: 17, fontWeight: "700", textAlign: "center" }}>{title}</Text>
+      <Muted style={{ textAlign: "center" }}>{text}</Muted>
+    </View>
+  );
+}
+
+export function Loading() {
+  const t = useTheme();
+  return (
+    <View style={[styles.center, { backgroundColor: t.bg }]}>
+      <ActivityIndicator color={t.primary} size="large" accessibilityLabel="Carregando" />
+    </View>
+  );
+}
+
+export function PressableRow(props: PressableProps & { children: ReactNode }) {
+  return <Pressable {...props} style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]} />;
+}
+
+const styles = StyleSheet.create({
+  title: { fontSize: 24, fontWeight: "800" },
+  label: { fontSize: 13, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.4 },
+  button: {
+    minHeight: MIN_TOUCH,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: space.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
+  },
+  buttonText: { fontSize: 16, fontWeight: "700" },
+  iconButton: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: "center", justifyContent: "center" },
+  fab: {
+    position: "absolute",
+    right: space.lg,
+    bottom: space.lg,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  field: { gap: space.xs + 2 },
+  input: {
+    minHeight: MIN_TOUCH,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    fontSize: 16,
+  },
+  segmented: { flexDirection: "row", borderWidth: 1, borderRadius: radius.md, padding: 3, gap: 3 },
+  segment: {
+    flex: 1,
+    minHeight: MIN_TOUCH - 6,
+    borderRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: space.sm,
+  },
+  chip: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  card: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, alignSelf: "flex-start" },
+  empty: { alignItems: "center", gap: space.sm, padding: space.xxl },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+});

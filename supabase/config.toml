@@ -1,0 +1,8 @@
+# Trecho relevante para as Edge Functions. Se você rodar `supabase init`,
+# copie estes blocos para o config.toml gerado.
+
+[functions.notify]
+verify_jwt = false # chamada pelo trigger do banco, autenticada por x-webhook-secret
+
+[functions.daily]
+verify_jwt = false # chamada pelo pg_cron, autenticada por x-webhook-secret
