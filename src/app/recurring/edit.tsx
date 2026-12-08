@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, StyleSheet, Switch, Text, View } from "react-native";
 
+import { KeyboardAwareScroll } from "@/components/KeyboardAwareScroll";
 import { CategoryPicker, MoneyField, Stepper } from "@/components/inputs";
 import { Button, Field, Label, Loading, Muted, Segmented } from "@/components/ui";
 import { type RecurringInput, useDeleteRecurring, useRecurring, useSaveRecurring } from "@/hooks/data";
@@ -71,9 +72,9 @@ export default function RecurringForm() {
   if (partner) people.push({ value: partner.user_id, label: partner.display_name });
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <>
       <Stack.Screen options={{ title: id ? "Editar conta fixa" : "Nova conta fixa" }} />
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScroll contentContainerStyle={styles.container}>
         <Field
           label="Descrição"
           value={form.title}
@@ -89,7 +90,12 @@ export default function RecurringForm() {
           hint="Deixe em branco se o valor muda todo mês (luz, água). Vocês preenchem quando a conta chegar."
         />
         {partner && (
-          <Segmented label="Quem paga" value={form.responsible_id} onChange={(v) => set("responsible_id", v)} options={people} />
+          <Segmented
+            label="Quem paga"
+            value={form.responsible_id}
+            onChange={(v) => set("responsible_id", v)}
+            options={people}
+          />
         )}
         <Stepper
           label="Dia do vencimento"
@@ -123,17 +129,25 @@ export default function RecurringForm() {
             {error}
           </Text>
         )}
-        <Button title="Salvar" loadingTitle="Salvando…" onPress={submit} loading={save.isPending} disabled={remove.isPending} />
-        {id && <Button
+        <Button
+          title="Salvar"
+          loadingTitle="Salvando…"
+          onPress={submit}
+          loading={save.isPending}
+          disabled={remove.isPending}
+        />
+        {id && (
+          <Button
             title="Excluir conta fixa"
             loadingTitle="Excluindo…"
             variant="danger"
             onPress={confirmDelete}
             loading={remove.isPending}
             disabled={save.isPending}
-          />}
-      </ScrollView>
-    </KeyboardAvoidingView>
+          />
+        )}
+      </KeyboardAwareScroll>
+    </>
   );
 }
 

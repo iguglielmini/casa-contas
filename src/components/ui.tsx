@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  type HostInstance,
   Easing,
   Pressable,
   type PressableProps,
@@ -15,6 +16,7 @@ import {
 } from "react-native";
 
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useKeyboardAware } from "./KeyboardAwareScroll";
 import { type IconName } from "@/lib/types";
 import { MIN_TOUCH, radius, space, type Theme, useTheme } from "@/lib/theme";
 
@@ -186,8 +188,10 @@ export function Field({
   const t = useTheme();
   const [visible, setVisible] = useState(false);
   const secure = passwordToggle ? !visible : props.secureTextEntry;
+  const keyboard = useKeyboardAware();
+  const wrapperRef = useRef<HostInstance>(null);
   return (
-    <View style={styles.field}>
+    <View ref={wrapperRef} collapsable={false} style={styles.field}>
       <Label>{label}</Label>
       <View>
         <TextInput
@@ -195,6 +199,11 @@ export function Field({
           accessibilityHint={hint}
           placeholderTextColor={t.muted}
           {...props}
+          onFocus={(e) => {
+            // Leva o campo inteiro (rótulo, campo e dica) para acima do teclado
+            keyboard?.onFieldFocus(wrapperRef.current);
+            props.onFocus?.(e);
+          }}
           secureTextEntry={secure}
           style={[
             styles.input,

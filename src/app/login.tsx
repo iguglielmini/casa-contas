@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { KeyboardAwareScroll } from "@/components/KeyboardAwareScroll";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Collapsible } from "@/components/Collapsible";
@@ -47,8 +48,8 @@ export default function Login() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <>
+        <KeyboardAwareScroll contentContainerStyle={styles.container}>
           <View style={{ gap: space.sm }}>
             <Text accessibilityRole="header" style={[styles.brand, { color: t.primary }]}>
               Contas de Casa
@@ -132,8 +133,8 @@ export default function Login() {
             onPress={submit}
             loading={loading}
           />
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScroll>
+      </>
     </SafeAreaView>
   );
 }

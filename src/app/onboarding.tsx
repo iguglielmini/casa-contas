@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { KeyboardAwareScroll } from "@/components/KeyboardAwareScroll";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button, Field, Muted, Segmented, Title } from "@/components/ui";
@@ -43,8 +44,8 @@ export default function Onboarding() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <>
+        <KeyboardAwareScroll contentContainerStyle={styles.container}>
           <View style={{ gap: space.sm }}>
             <Title>Vamos configurar a casa</Title>
             <Muted style={{ fontSize: 16 }}>
@@ -91,8 +92,8 @@ export default function Onboarding() {
             loading={loading}
           />
           <Button title="Sair da conta" variant="ghost" onPress={signOut} disabled={loading} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScroll>
+      </>
     </SafeAreaView>
   );
 }

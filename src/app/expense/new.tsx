@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, StyleSheet, Switch, Text, View } from "react-native";
 
+import { KeyboardAwareScroll } from "@/components/KeyboardAwareScroll";
 import { Collapsible } from "@/components/Collapsible";
 import { CategoryPicker, DateField, MoneyField, Stepper } from "@/components/inputs";
 import { Button, Chip, Field, Label, Loading, Muted, Segmented } from "@/components/ui";
@@ -145,9 +146,9 @@ export default function ExpenseForm() {
     !isEdit && plan === "parcelada" ? (amountIsTotal ? "Valor total" : "Valor de cada parcela") : "Valor";
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <>
       <Stack.Screen options={{ title: isEdit ? "Editar despesa" : "Nova despesa" }} />
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScroll contentContainerStyle={styles.container}>
         <Segmented
           label="Tipo"
           value={form.kind}
@@ -364,8 +365,8 @@ export default function ExpenseForm() {
           onPress={submit}
           loading={saving}
         />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScroll>
+    </>
   );
 }
 

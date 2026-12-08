@@ -1,19 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { KeyboardAwareScroll } from "@/components/KeyboardAwareScroll";
 import { Avatar } from "@/components/Avatar";
 import { Button, Card, Field, Muted } from "@/components/ui";
 import { useSetAvatar, useUpdateProfile } from "@/hooks/data";
@@ -140,8 +130,8 @@ export default function ProfileScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <>
+      <KeyboardAwareScroll contentContainerStyle={styles.container}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -167,7 +157,9 @@ export default function ProfileScreen() {
         </View>
 
         <Card>
-          <Text accessibilityRole="header" style={[styles.h2, { color: t.text }]}>Seus dados</Text>
+          <Text accessibilityRole="header" style={[styles.h2, { color: t.text }]}>
+            Seus dados
+          </Text>
           <Field
             label="Nome"
             value={firstName}
@@ -191,8 +183,16 @@ export default function ProfileScreen() {
             autoComplete="family-name"
             maxLength={60}
           />
-          {nameError && <Text style={{ color: t.danger }} accessibilityLiveRegion="assertive">{nameError}</Text>}
-          {nameSaved && <Text style={{ color: t.success }} accessibilityLiveRegion="polite">Dados atualizados.</Text>}
+          {nameError && (
+            <Text style={{ color: t.danger }} accessibilityLiveRegion="assertive">
+              {nameError}
+            </Text>
+          )}
+          {nameSaved && (
+            <Text style={{ color: t.success }} accessibilityLiveRegion="polite">
+              Dados atualizados.
+            </Text>
+          )}
           <Button
             title="Salvar dados"
             loadingTitle="Salvando…"
@@ -204,7 +204,9 @@ export default function ProfileScreen() {
         </Card>
 
         <Card>
-          <Text accessibilityRole="header" style={[styles.h2, { color: t.text }]}>Alterar senha</Text>
+          <Text accessibilityRole="header" style={[styles.h2, { color: t.text }]}>
+            Alterar senha
+          </Text>
           <Field
             label="Senha atual"
             value={currentPassword}
@@ -235,10 +237,14 @@ export default function ProfileScreen() {
             onSubmitEditing={changePassword}
           />
           {passwordError && (
-            <Text style={{ color: t.danger }} accessibilityLiveRegion="assertive">{passwordError}</Text>
+            <Text style={{ color: t.danger }} accessibilityLiveRegion="assertive">
+              {passwordError}
+            </Text>
           )}
           {passwordSaved && (
-            <Text style={{ color: t.success }} accessibilityLiveRegion="polite">Senha alterada.</Text>
+            <Text style={{ color: t.success }} accessibilityLiveRegion="polite">
+              Senha alterada.
+            </Text>
           )}
           <Button
             title="Alterar senha"
@@ -248,8 +254,8 @@ export default function ProfileScreen() {
             onPress={changePassword}
           />
         </Card>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScroll>
+    </>
   );
 }
 
