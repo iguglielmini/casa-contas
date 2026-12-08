@@ -14,6 +14,18 @@ const light = {
   warning: "#8A5A00",
   warningSoft: "#FFF1D6",
   success: "#1F6F5C",
+  // Topo da tela inicial (faixa e cartão de resumo)
+  hero: "#1F6F5C",
+  heroCard: "#2A7D68",
+  heroBorder: "rgba(255,255,255,0.14)",
+  heroText: "#FFFFFF",
+  heroMuted: "rgba(255,255,255,0.78)",
+  heroChip: "rgba(255,255,255,0.16)",
+  // Segunda pessoa da casa nos gráficos (a primeira usa primary)
+  partner: "#B4690E",
+  partnerSoft: "#FCEBD3",
+  // Parte ainda não paga nas barras
+  pendingBar: "#BFDCD2",
 };
 
 const dark: typeof light = {
@@ -30,6 +42,15 @@ const dark: typeof light = {
   warning: "#F2C063",
   warningSoft: "#3A2E14",
   success: "#5CC6A6",
+  hero: "#143F35",
+  heroCard: "#1D5446",
+  heroBorder: "rgba(255,255,255,0.10)",
+  heroText: "#F2F0EB",
+  heroMuted: "rgba(242,240,235,0.72)",
+  heroChip: "rgba(255,255,255,0.10)",
+  partner: "#F2B45C",
+  partnerSoft: "#3A2C17",
+  pendingBar: "#24443B",
 };
 
 export type Theme = typeof light;

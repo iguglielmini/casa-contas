@@ -20,6 +20,17 @@ export const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[];
 
 export type ExpenseKind = "planejada" | "inesperada";
 
+export const PAYMENT_METHODS = {
+  cartao_credito: { label: "Cartão de crédito", short: "Cartão", icon: "card-outline" },
+  pix: { label: "Pix", short: "Pix", icon: "flash-outline" },
+  boleto: { label: "Boleto", short: "Boleto", icon: "barcode-outline" },
+  debito: { label: "Débito", short: "Débito", icon: "wallet-outline" },
+  dinheiro: { label: "Dinheiro", short: "Dinheiro", icon: "cash-outline" },
+} as const satisfies Record<string, { label: string; short: string; icon: IconName }>;
+
+export type PaymentMethod = keyof typeof PAYMENT_METHODS;
+export const PAYMENT_METHOD_KEYS = Object.keys(PAYMENT_METHODS) as PaymentMethod[];
+
 export type Member = {
   household_id: string;
   user_id: string;
@@ -49,9 +60,18 @@ export type Expense = {
   receipt_path: string | null;
   notes: string | null;
   recurring_id: string | null;
+  installment_group: string | null;
+  installment_number: number | null;
+  installment_total: number | null;
+  payment_method: PaymentMethod | null;
   created_by: string | null;
   created_at: string;
 };
+
+/** "IPVA (2/4)" para parcelas */
+export function expenseLabel(e: Pick<Expense, "title" | "installment_number" | "installment_total">) {
+  return e.installment_total ? `${e.title} (${e.installment_number}/${e.installment_total})` : e.title;
+}
 
 export type RecurringExpense = {
   id: string;

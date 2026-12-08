@@ -2,6 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Collapsible } from "@/components/Collapsible";
 import { Button, Field, Muted, Segmented } from "@/components/ui";
 import { errorMessage, supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
@@ -65,7 +66,7 @@ export default function Login() {
             ]}
           />
 
-          {mode === "criar" && (
+          <Collapsible open={mode === "criar"}>
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Field
@@ -90,7 +91,7 @@ export default function Login() {
                 />
               </View>
             </View>
-          )}
+          </Collapsible>
 
           <Field
             label="E-mail"

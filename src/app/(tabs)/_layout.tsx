@@ -5,6 +5,7 @@ import { Tabs } from "expo-router/tabs";
 import { useEffect } from "react";
 
 import { useRealtimeSync } from "@/hooks/data";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { registerForPush } from "@/lib/notifications";
 import { useTheme } from "@/lib/theme";
 import { useProfile } from "@/providers/AuthProvider";
@@ -24,6 +25,7 @@ function useNotificationNavigation() {
 export default function TabsLayout() {
   const t = useTheme();
   const { me, household } = useProfile();
+  const reduced = useReducedMotion();
 
   useRealtimeSync(household.id);
   useNotificationNavigation();
@@ -44,13 +46,15 @@ export default function TabsLayout() {
           tabBarInactiveTintColor: t.muted,
           tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border },
           tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+          // Desliza levemente entre abas; sem movimento quando o sistema pede
+          animation: reduced ? "none" : "shift",
         }}
       >
         <Tabs.Screen
           name="index"
           options={{
             title: "Despesas",
-            headerTitle: household.name,
+            headerShown: false,
             tabBarIcon: ({ color, size }) => <Ionicons name="receipt-outline" color={color as string} size={size} />,
           }}
         />

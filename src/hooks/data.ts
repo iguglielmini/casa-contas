@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { type Month, monthRange, shiftMonth } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
-import type { Category, Expense, ExpenseKind, RecurringExpense } from "@/lib/types";
+import type { Category, Expense, ExpenseKind, PaymentMethod, RecurringExpense } from "@/lib/types";
 import { useProfile } from "@/providers/AuthProvider";
 
 // ---------------------------------------------------------------------------
@@ -24,6 +24,141 @@ export function useMonthExpenses(month: Month) {
         .lte("due_date", to)
         .order("due_date")
         .order("created_at");
+      if (error) throw error;
+      return data as Expense[];
+    },
+  });
+}
+
+/** Todas as parcelas de um parcelamento, em ordem */
+export function useInstallments(group: string | null | undefined) {
+  return useQuery({
+    queryKey: ["expenses", "installments", group],
+    enabled: !!group,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("expenses")
+        .select("*")
+        .eq("installment_group", group!)
+        .order("installment_number");
+      if (error) throw error;
+      return data as Expense[];
+    },
+  });
+}
+
+/** Parcelas ainda não pagas de todos os parcelamentos da casa (para o Resumo) */
+export function useOpenInstallments() {
+  const { household } = useProfile();
+  return useQuery({
+    queryKey: ["expenses", household.id, "open-installments"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("expenses")
+        .select("*")
+        .eq("household_id", household.id)
+        .not("installment_group", "is", null)
+        .is("paid_at", null)
+        .order("due_date");
+      if (error) throw error;
+      return data as Expense[];
+    },
+  });
+}
+
+export type InstallmentInput = {
+  input: ExpenseInput;
+  count: number;
+  amountIsTotal: boolean;
+};
+
+export function useCreateInstallments() {
+  const invalidate = useInvalidateExpenses();
+  return useMutation({
+    mutationFn: async ({ input, count, amountIsTotal }: InstallmentInput) => {
+      const { data, error } = await supabase.rpc("create_installment_expense", {
+        p_title: input.title.trim(),
+        p_amount_cents: input.amount_cents,
+        p_amount_is_total: amountIsTotal,
+        p_count: count,
+        p_category: input.category,
+        p_kind: input.kind,
+        p_responsible_id: input.responsible_id,
+        p_first_due: input.due_date,
+        p_notes: input.notes,
+        p_payment_method: input.payment_method,
+        p_first_paid: input.paid,
+      });
+      if (error) throw error;
+      return data as Expense;
+    },
+    onSuccess: (e) => invalidate(e.id),
+  });
+}
+
+/** Aplica os campos compartilhados nesta parcela e nas seguintes */
+export function useUpdateInstallments() {
+  const invalidate = useInvalidateExpenses();
+  return useMutation({
+    mutationFn: async ({ expense, input }: { expense: Expense; input: ExpenseInput }) => {
+      const { error } = await supabase.rpc("update_installments", {
+        p_group: expense.installment_group,
+        p_from_number: expense.installment_number,
+        p_title: input.title.trim(),
+        p_amount_cents: input.amount_cents,
+        p_category: input.category,
+        p_kind: input.kind,
+        p_responsible_id: input.responsible_id,
+        p_payment_method: input.payment_method,
+      });
+      if (error) throw error;
+      // O que é só desta parcela: vencimento, observação e pagamento
+      const own: Record<string, unknown> = { due_date: input.due_date, notes: input.notes };
+      if (input.paid !== !!expense.paid_at) own.paid_at = input.paid ? new Date().toISOString() : null;
+      const { error: ownError } = await supabase.from("expenses").update(own).eq("id", expense.id);
+      if (ownError) throw ownError;
+    },
+    onSuccess: (_d, { expense }) => invalidate(expense.id),
+  });
+}
+
+/** Exclui esta parcela e as seguintes, com os comprovantes */
+export function useDeleteInstallments() {
+  const invalidate = useInvalidateExpenses();
+  return useMutation({
+    mutationFn: async (expense: Expense) => {
+      const { data: rows } = await supabase
+        .from("expenses")
+        .select("receipt_path")
+        .eq("installment_group", expense.installment_group!)
+        .gte("installment_number", expense.installment_number!);
+      const paths = (rows ?? []).map((r) => r.receipt_path).filter((p): p is string => !!p);
+      if (paths.length) await supabase.storage.from("receipts").remove(paths);
+      const { error } = await supabase.rpc("delete_installments", {
+        p_group: expense.installment_group,
+        p_from_number: expense.installment_number,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** Despesas de um intervalo de datas (usado pelos gráficos e comparativos do Resumo) */
+export function useExpensesRange(from: string, to: string) {
+  const { household } = useProfile();
+  return useQuery({
+    // Prefixo "expenses": invalida junto com o resto quando algo muda
+    queryKey: ["expenses", household.id, "range", from, to],
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("expenses")
+        .select("*")
+        .eq("household_id", household.id)
+        .gte("due_date", from)
+        .lte("due_date", to)
+        .order("due_date");
       if (error) throw error;
       return data as Expense[];
     },
@@ -206,6 +341,7 @@ export type ExpenseInput = {
   due_date: string;
   notes: string | null;
   paid: boolean;
+  payment_method: PaymentMethod | null;
 };
 
 function useInvalidateExpenses() {
@@ -238,9 +374,7 @@ export function useSaveExpense() {
       const row: Record<string, unknown> = { ...fields, title: fields.title.trim(), household_id: household.id };
       if (!id || paid !== !!wasPaid) row.paid_at = paid ? new Date().toISOString() : null;
 
-      const query = id
-        ? supabase.from("expenses").update(row).eq("id", id)
-        : supabase.from("expenses").insert(row);
+      const query = id ? supabase.from("expenses").update(row).eq("id", id) : supabase.from("expenses").insert(row);
       const { data, error } = await query.select().single();
       if (error) throw error;
       let saved = data as Expense;
@@ -279,7 +413,11 @@ export function useTogglePaid() {
       const snapshots = qc.getQueriesData<Expense[]>({ queryKey: ["expenses"] });
       const paid_at = e.paid_at ? null : new Date().toISOString();
       for (const [key, list] of snapshots) {
-        if (list) qc.setQueryData(key, list.map((x) => (x.id === e.id ? { ...x, paid_at } : x)));
+        if (list)
+          qc.setQueryData(
+            key,
+            list.map((x) => (x.id === e.id ? { ...x, paid_at } : x)),
+          );
       }
       return { snapshots };
     },

@@ -90,3 +90,18 @@ export function monthLabel(m: Month): string {
   });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Soma meses mantendo o dia; se o mês não tem esse dia, usa o último (31/jan + 1 = 28/fev) */
+export function addMonthsISO(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const target = new Date(y, m - 1 + months, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  return toISODate(new Date(target.getFullYear(), target.getMonth(), Math.min(d, lastDay)));
+}
+
+export function formatMonthYear(iso: string): string {
+  return fromISODate(iso)
+    .toLocaleDateString("pt-BR", { month: "short", year: "numeric" })
+    .replace(".", "")
+    .replace(" de ", "/");
+}

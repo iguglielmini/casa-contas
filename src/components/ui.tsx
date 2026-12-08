@@ -1,7 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Pressable,
   type PressableProps,
   StyleSheet,
@@ -12,6 +14,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { type IconName } from "@/lib/types";
 import { MIN_TOUCH, radius, space, type Theme, useTheme } from "@/lib/theme";
 
@@ -156,10 +159,7 @@ export function Fab({ onPress, label }: { onPress: () => void; label: string }) 
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.fab,
-        { backgroundColor: t.primary, transform: [{ scale: pressed ? 0.96 : 1 }] },
-      ]}
+      style={({ pressed }) => [styles.fab, { backgroundColor: t.primary, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
     >
       <Ionicons name="add" size={28} color={t.primaryText} />
     </Pressable>
@@ -227,6 +227,8 @@ export function Field({
   );
 }
 
+const SEGMENTED_BORDER = 1;
+
 export function Segmented<T extends string>({
   label,
   value,
@@ -239,25 +241,73 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   const t = useTheme();
+  const reduced = useReducedMotion();
+  // Posição e largura de cada opção, para o destaque deslizar até a escolhida
+  const [layouts, setLayouts] = useState<Record<string, { x: number; width: number }>>({});
+  const x = useRef(new Animated.Value(0)).current;
+  const width = useRef(new Animated.Value(0)).current;
+  const placed = useRef(false);
+
+  const selected = options.find((o) => o.value === value);
+  const target = layouts[value];
+
+  useEffect(() => {
+    if (!target) return;
+    // Primeira vez ou movimento reduzido: posiciona sem animar
+    if (!placed.current || reduced) {
+      x.setValue(target.x);
+      width.setValue(target.width);
+      placed.current = true;
+      return;
+    }
+    const config = { duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: false };
+    Animated.parallel([
+      Animated.timing(x, { toValue: target.x, ...config }),
+      Animated.timing(width, { toValue: target.width, ...config }),
+    ]).start();
+  }, [target?.x, target?.width, reduced, x, width, target]);
+
+  const warning = selected?.tone === "warning";
+
   return (
     <View style={styles.field}>
       <Label>{label}</Label>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segmented, { borderColor: t.border, backgroundColor: t.card }]}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={[styles.segmented, { borderColor: t.border, backgroundColor: t.card }]}
+      >
+        {target && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.segmentIndicator,
+              { left: x, width, backgroundColor: warning ? t.warningSoft : t.primarySoft },
+            ]}
+          />
+        )}
         {options.map((o) => {
-          const selected = o.value === value;
-          const bg = selected ? (o.tone === "warning" ? t.warningSoft : t.primarySoft) : "transparent";
-          const fg = selected ? (o.tone === "warning" ? t.warning : t.primary) : t.text;
+          const isSelected = o.value === value;
+          const fg = isSelected ? (o.tone === "warning" ? t.warning : t.primary) : t.text;
           return (
             <Pressable
               key={o.value}
               accessibilityRole="radio"
-              accessibilityState={{ selected }}
+              accessibilityState={{ selected: isSelected }}
               onPress={() => onChange(o.value)}
-              style={[styles.segment, { backgroundColor: bg }]}
+              onLayout={(e) => {
+                // onLayout conta a borda do contêiner; o posicionamento absoluto começa depois dela
+                const { x: rawX, width: lw } = e.nativeEvent.layout;
+                const lx = rawX - SEGMENTED_BORDER;
+                setLayouts((prev) =>
+                  prev[o.value]?.x === lx && prev[o.value]?.width === lw
+                    ? prev
+                    : { ...prev, [o.value]: { x: lx, width: lw } },
+                );
+              }}
+              style={styles.segment}
             >
-              <Text style={{ color: fg, fontWeight: selected ? "700" : "500", fontSize: 15 }}>
-                {o.label}
-              </Text>
+              <Text style={{ color: fg, fontWeight: isSelected ? "700" : "500", fontSize: 15 }}>{o.label}</Text>
             </Pressable>
           );
         })}
@@ -292,9 +342,7 @@ export function Chip({
       ]}
     >
       {icon && <Ionicons name={icon} size={18} color={selected ? t.primary : t.muted} />}
-      <Text style={{ color: selected ? t.primary : t.text, fontWeight: selected ? "700" : "500" }}>
-        {label}
-      </Text>
+      <Text style={{ color: selected ? t.primary : t.text, fontWeight: selected ? "700" : "500" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -305,14 +353,16 @@ export function Chip({
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const t = useTheme();
-  return (
-    <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }, style]}>
-      {children}
-    </View>
-  );
+  return <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }, style]}>{children}</View>;
 }
 
-export function Badge({ text, tone = "neutral" }: { text: string; tone?: "neutral" | "warning" | "success" | "danger" }) {
+export function Badge({
+  text,
+  tone = "neutral",
+}: {
+  text: string;
+  tone?: "neutral" | "warning" | "success" | "danger";
+}) {
   const t = useTheme();
   const map = {
     neutral: { bg: t.border, fg: t.text },
@@ -400,6 +450,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   segmented: { flexDirection: "row", borderWidth: 1, borderRadius: radius.md, padding: 3, gap: 3 },
+  segmentIndicator: { position: "absolute", top: 3, bottom: 3, borderRadius: radius.sm },
   segment: {
     flex: 1,
     minHeight: MIN_TOUCH - 6,
