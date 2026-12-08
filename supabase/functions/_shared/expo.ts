@@ -2,13 +2,26 @@ import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 export type PushMessage = {
   to: string;
-  title: string;
-  body: string;
+  title?: string;
+  body?: string;
   data?: Record<string, unknown>;
   channelId?: string;
   sound?: "default" | null;
   priority?: "default" | "normal" | "high";
+  _contentAvailable?: boolean;
 };
+
+/**
+ * Para cada aviso, manda também um push silencioso (só dados). No Android ele
+ * acorda o app em segundo plano, mesmo fechado, para atualizar o widget.
+ */
+function withSilentRefresh(messages: PushMessage[]): PushMessage[] {
+  const tokens = [...new Set(messages.map((m) => m.to))];
+  return [
+    ...messages,
+    ...tokens.map((to) => ({ to, data: { refreshWidget: true }, priority: "high" as const, _contentAvailable: true })),
+  ];
+}
 
 type Ticket =
   | { status: "ok"; id: string }
@@ -19,7 +32,7 @@ type Ticket =
  * Tokens que o Expo marcar como inválidos são apagados do banco.
  */
 export async function sendPush(db: SupabaseClient, messages: PushMessage[]) {
-  const valid = messages.filter((m) => m.to?.startsWith("ExponentPushToken["));
+  const valid = withSilentRefresh(messages.filter((m) => m.to?.startsWith("ExponentPushToken[")));
   if (valid.length === 0) return;
 
   const headers: Record<string, string> = {
@@ -30,12 +43,10 @@ export async function sendPush(db: SupabaseClient, messages: PushMessage[]) {
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   for (let i = 0; i < valid.length; i += 100) {
-    const chunk = valid.slice(i, i + 100).map((m) => ({
-      sound: "default",
-      priority: "high",
-      channelId: "despesas",
-      ...m,
-    }));
+    // Avisos visíveis levam som e canal; o silencioso vai só com os dados
+    const chunk = valid.slice(i, i + 100).map((m) =>
+      m.title ? { sound: "default", priority: "high", channelId: "despesas", ...m } : m,
+    );
 
     const res = await fetch("https://exp.host/--/api/v2/push/send", {
       method: "POST",

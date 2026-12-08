@@ -4,6 +4,8 @@ import { createContext, type ReactNode, useContext, useEffect, useMemo, useState
 
 import { supabase } from "@/lib/supabase";
 import type { Household, Member } from "@/lib/types";
+import { refreshWidgets } from "@/widget/refresh";
+import { clearWidgetCache } from "@/widget/summary";
 
 type Profile = {
   me: Member;
@@ -91,6 +93,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await supabase.from("members").update({ expo_push_token: null }).eq("user_id", userId);
         }
         await supabase.auth.signOut();
+        // O widget passa a pedir login, sem mostrar valores da conta anterior
+        await clearWidgetCache();
+        refreshWidgets({ state: "signed_out" });
       },
       nameFor: (id) => {
         if (!id) return "—";

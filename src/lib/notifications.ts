@@ -6,12 +6,16 @@ import { supabase } from "./supabase";
 
 // Com o app aberto, mostra o aviso mesmo assim (a lista já atualiza via Realtime)
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (n) => {
+    // Push silencioso (só para atualizar o widget) não aparece para o usuário
+    const visible = !!n.request.content.title;
+    return {
+      shouldShowBanner: visible,
+      shouldShowList: visible,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    };
+  },
 });
 
 export type PushStatus = "granted" | "denied" | "unsupported" | "error";

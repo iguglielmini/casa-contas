@@ -10,6 +10,7 @@ import { registerForPush } from "@/lib/notifications";
 import { useTheme } from "@/lib/theme";
 import { useProfile } from "@/providers/AuthProvider";
 import { MonthProvider } from "@/providers/MonthProvider";
+import { useWidgetSync } from "@/widget/useWidgetSync";
 
 /** Abre a tela certa ao tocar numa notificação (app aberto ou iniciado por ela) */
 function useNotificationNavigation() {
@@ -29,6 +30,7 @@ export default function TabsLayout() {
 
   useRealtimeSync(household.id);
   useNotificationNavigation();
+  useWidgetSync();
 
   useEffect(() => {
     registerForPush(me.user_id);
