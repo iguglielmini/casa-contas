@@ -1,4 +1,4 @@
-# Casa em Dia
+# Contas de Casa
 
 App Android (Expo/React Native) para o casal lançar as despesas da casa, definir quem paga e avisar o outro por push.
 
@@ -65,7 +65,7 @@ supabase/functions  notify e daily (Deno)
 
 1. `cp .env.example .env` e preencha URL e chave publishable/anon do Supabase.
 2. `npx eas-cli@latest login` e `npx eas-cli@latest init`. Copie o `projectId` gerado para `extra.eas.projectId` no `app.json` (o init costuma fazer isso).
-3. No Firebase Console, crie um projeto, adicione um app Android com o pacote `br.com.casaemdia` e baixe o `google-services.json` para a raiz do projeto.
+3. No Firebase Console, crie um projeto, adicione um app Android com o pacote `br.com.contasdecasa` e baixe o `google-services.json` para a raiz do projeto.
 4. No Firebase, em **Configurações > Contas de serviço**, gere uma chave privada (JSON) e envie para o EAS: `npx eas-cli@latest credentials` > Android > Google Service Account > **FCM V1**.
 5. Gere o APK de desenvolvimento e instale nos dois celulares:
    ```bash

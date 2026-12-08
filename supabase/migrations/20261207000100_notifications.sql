@@ -62,7 +62,7 @@ for each row execute function public.expenses_notify();
 
 -- Todo dia às 08:00 de Brasília (11:00 UTC): gera recorrentes e envia lembretes
 select cron.schedule(
-  'casa-em-dia-daily',
+  'contas-de-casa-daily',
   '0 11 * * *',
   $$ select public.call_edge_function('daily', '{}'::jsonb) $$
 );

@@ -44,7 +44,7 @@ export default function Login() {
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={{ gap: space.sm }}>
             <Text accessibilityRole="header" style={[styles.brand, { color: t.primary }]}>
-              Casa em Dia
+              Contas de Casa
             </Text>
             <Muted style={{ fontSize: 16 }}>As contas da casa, combinadas entre vocês dois.</Muted>
           </View>

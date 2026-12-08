@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Casa em Dia",
-    "slug": "casa-em-dia",
-    "scheme": "casaemdia",
+    "name": "Contas de Casa",
+    "slug": "contas-de-casa",
+    "scheme": "contasdecasa",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,10 +14,10 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "br.com.casaemdia"
+      "bundleIdentifier": "br.com.contasdecasa"
     },
     "android": {
-      "package": "br.com.casaemdia",
+      "package": "br.com.contasdecasa",
       "adaptiveIcon": {
         "backgroundColor": "#1F6F5C",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -38,8 +38,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O Casa em Dia usa suas fotos para anexar comprovantes.",
-          "cameraPermission": "O Casa em Dia usa a câmera para fotografar comprovantes."
+          "photosPermission": "O Contas de Casa usa suas fotos para anexar comprovantes.",
+          "cameraPermission": "O Contas de Casa usa a câmera para fotografar comprovantes."
         }
       ],
       "@react-native-community/datetimepicker"

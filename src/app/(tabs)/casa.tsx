@@ -77,7 +77,7 @@ export default function HouseScreen() {
             icon="share-social-outline"
             onPress={() =>
               Share.share({
-                message: `Entra na nossa casa no Casa em Dia com o código ${household.invite_code}`,
+                message: `Entra na nossa casa no Contas de Casa com o código ${household.invite_code}`,
               })
             }
           />
