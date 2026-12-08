@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -49,6 +49,7 @@ export function Button({
   onPress,
   variant = "primary",
   loading,
+  loadingTitle,
   disabled,
   icon,
   style,
@@ -58,6 +59,8 @@ export function Button({
   onPress: () => void;
   variant?: ButtonVariant;
   loading?: boolean;
+  /** Texto exibido durante o carregamento, ex.: "Salvando…" */
+  loadingTitle?: string;
   disabled?: boolean;
   icon?: IconName;
   style?: ViewStyle;
@@ -69,24 +72,30 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={loading ? (loadingTitle ?? title) : title}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       accessibilityHint={accessibilityHint}
       disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: palette.bg, borderColor: palette.border, opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
+        {
+          backgroundColor: palette.bg,
+          borderColor: palette.border,
+          // Carregando continua com cor cheia; só o desabilitado fica apagado
+          opacity: disabled && !loading ? 0.5 : pressed ? 0.85 : 1,
+        },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={palette.fg} />
+        <ActivityIndicator size="small" color={palette.fg} />
       ) : (
-        <>
-          {icon && <Ionicons name={icon} size={20} color={palette.fg} />}
-          <Text style={[styles.buttonText, { color: palette.fg }]}>{title}</Text>
-        </>
+        icon && <Ionicons name={icon} size={20} color={palette.fg} />
       )}
+      <Text numberOfLines={1} style={[styles.buttonText, { color: palette.fg }]}>
+        {loading ? (loadingTitle ?? title) : title}
+      </Text>
     </Pressable>
   );
 }
@@ -109,22 +118,33 @@ export function IconButton({
   label,
   onPress,
   color,
+  loading,
+  disabled,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   color?: string;
+  loading?: boolean;
+  disabled?: boolean;
 }) {
   const t = useTheme();
+  const inactive = disabled || loading;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      disabled={inactive}
       onPress={onPress}
       hitSlop={8}
-      style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.iconButton, { opacity: disabled && !loading ? 0.4 : pressed ? 0.6 : 1 }]}
     >
-      <Ionicons name={icon} size={24} color={color ?? t.text} />
+      {loading ? (
+        <ActivityIndicator size="small" color={color ?? t.text} />
+      ) : (
+        <Ionicons name={icon} size={24} color={color ?? t.text} />
+      )}
     </Pressable>
   );
 }
@@ -154,24 +174,48 @@ export function Field({
   label,
   hint,
   error,
+  passwordToggle,
   ...props
-}: TextInputProps & { label: string; hint?: string; error?: string | null }) {
+}: TextInputProps & {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  /** Mostra o ícone de olho para exibir/ocultar a senha */
+  passwordToggle?: boolean;
+}) {
   const t = useTheme();
+  const [visible, setVisible] = useState(false);
+  const secure = passwordToggle ? !visible : props.secureTextEntry;
   return (
     <View style={styles.field}>
       <Label>{label}</Label>
-      <TextInput
-        accessibilityLabel={label}
-        accessibilityHint={hint}
-        placeholderTextColor={t.muted}
-        {...props}
-        style={[
-          styles.input,
-          { backgroundColor: t.card, color: t.text, borderColor: error ? t.danger : t.border },
-          props.multiline && { minHeight: 88, textAlignVertical: "top" },
-          props.style,
-        ]}
-      />
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          accessibilityHint={hint}
+          placeholderTextColor={t.muted}
+          {...props}
+          secureTextEntry={secure}
+          style={[
+            styles.input,
+            { backgroundColor: t.card, color: t.text, borderColor: error ? t.danger : t.border },
+            props.multiline && { minHeight: 88, textAlignVertical: "top" },
+            passwordToggle && { paddingRight: MIN_TOUCH + space.xs },
+            props.style,
+          ]}
+        />
+        {passwordToggle && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={visible ? "Ocultar senha" : "Mostrar senha"}
+            onPress={() => setVisible((v) => !v)}
+            hitSlop={4}
+            style={styles.eye}
+          >
+            <Ionicons name={visible ? "eye-off-outline" : "eye-outline"} size={22} color={t.muted} />
+          </Pressable>
+        )}
+      </View>
       {error ? (
         <Text accessibilityLiveRegion="polite" style={{ color: t.danger, fontSize: 13 }}>
           {error}
@@ -321,6 +365,15 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   buttonText: { fontSize: 16, fontWeight: "700" },
+  eye: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: MIN_TOUCH,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   iconButton: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: "center", justifyContent: "center" },
   fab: {
     position: "absolute",

@@ -123,8 +123,15 @@ export default function RecurringForm() {
             {error}
           </Text>
         )}
-        <Button title="Salvar" onPress={submit} loading={save.isPending} />
-        {id && <Button title="Excluir conta fixa" variant="danger" onPress={confirmDelete} loading={remove.isPending} />}
+        <Button title="Salvar" loadingTitle="Salvando…" onPress={submit} loading={save.isPending} disabled={remove.isPending} />
+        {id && <Button
+            title="Excluir conta fixa"
+            loadingTitle="Excluindo…"
+            variant="danger"
+            onPress={confirmDelete}
+            loading={remove.isPending}
+            disabled={save.isPending}
+          />}
       </ScrollView>
     </KeyboardAvoidingView>
   );

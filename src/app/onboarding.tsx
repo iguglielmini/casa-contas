@@ -11,9 +11,10 @@ type Mode = "criar" | "entrar";
 
 export default function Onboarding() {
   const t = useTheme();
-  const { refreshProfile, signOut } = useAuth();
+  const { refreshProfile, signOut, session } = useAuth();
+  const meta = (session?.user.user_metadata ?? {}) as { first_name?: string; last_name?: string };
   const [mode, setMode] = useState<Mode>("criar");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(meta.first_name ?? "");
   const [houseName, setHouseName] = useState("Nossa casa");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,6 +33,9 @@ export default function Onboarding() {
     if (err) {
       setLoading(false);
       return setError(errorMessage(err));
+    }
+    if (meta.last_name && session) {
+      await supabase.from("members").update({ last_name: meta.last_name }).eq("user_id", session.user.id);
     }
     await refreshProfile();
     setLoading(false);
@@ -80,8 +84,13 @@ export default function Onboarding() {
             </Text>
           )}
 
-          <Button title={mode === "criar" ? "Criar casa" : "Entrar na casa"} onPress={submit} loading={loading} />
-          <Button title="Sair da conta" variant="ghost" onPress={signOut} />
+          <Button
+            title={mode === "criar" ? "Criar casa" : "Entrar na casa"}
+            loadingTitle={mode === "criar" ? "Criando casa…" : "Entrando na casa…"}
+            onPress={submit}
+            loading={loading}
+          />
+          <Button title="Sair da conta" variant="ghost" onPress={signOut} disabled={loading} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

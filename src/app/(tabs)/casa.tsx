@@ -1,23 +1,27 @@
 import { useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
-import { useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
-import { Button, Card, Field, Muted } from "@/components/ui";
+import { Avatar } from "@/components/Avatar";
+import { Button, Card, Muted, Segmented } from "@/components/ui";
 import { registerForPush } from "@/lib/notifications";
-import { errorMessage, supabase } from "@/lib/supabase";
+import { errorMessage } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 import { useAuth, useProfile } from "@/providers/AuthProvider";
+import { type ThemePreference, useThemePreference } from "@/providers/ThemePreferenceProvider";
 
 export default function HouseScreen() {
   const t = useTheme();
   const qc = useQueryClient();
   const { me, partner, household } = useProfile();
   const { signOut, refreshProfile, session } = useAuth();
-  const [name, setName] = useState(me.display_name);
-  const [savingName, setSavingName] = useState(false);
   const [pushGranted, setPushGranted] = useState<boolean | null>(null);
+  const [enablingPush, setEnablingPush] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const { preference, setPreference } = useThemePreference();
 
   // Enquanto a outra pessoa não entra, confere de tempos em tempos
   useFocusEffect(
@@ -33,17 +37,9 @@ export default function HouseScreen() {
     Notifications.getPermissionsAsync().then((p) => setPushGranted(p.status === "granted"));
   }, []);
 
-  async function saveName() {
-    if (!name.trim() || name.trim() === me.display_name) return;
-    setSavingName(true);
-    const { error } = await supabase.from("members").update({ display_name: name.trim() }).eq("user_id", me.user_id);
-    setSavingName(false);
-    if (error) return Alert.alert("Erro", errorMessage(error));
-    qc.invalidateQueries({ queryKey: ["profile"] });
-  }
-
   async function enablePush() {
-    const status = await registerForPush(me.user_id);
+    setEnablingPush(true);
+    const status = await registerForPush(me.user_id).finally(() => setEnablingPush(false));
     if (status === "granted") {
       setPushGranted(true);
       qc.invalidateQueries({ queryKey: ["profile"] });
@@ -59,8 +55,31 @@ export default function HouseScreen() {
 
   const pushOk = pushGranted && !!me.expo_push_token;
 
+  const fullName = (m: { display_name: string; last_name: string | null }) =>
+    [m.display_name, m.last_name].filter(Boolean).join(" ");
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Meu perfil, ${fullName(me)}`}
+        accessibilityHint="Alterar nome, foto e senha"
+        onPress={() => router.push("/perfil")}
+        style={({ pressed }) => [
+          styles.profileRow,
+          { backgroundColor: t.card, borderColor: t.border, opacity: pressed ? 0.8 : 1 },
+        ]}
+      >
+        <Avatar path={me.avatar_path} firstName={me.display_name} lastName={me.last_name} size={56} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: t.text, fontSize: 17, fontWeight: "700" }} numberOfLines={1}>
+            {fullName(me)}
+          </Text>
+          <Muted>{session?.user.email}</Muted>
+        </View>
+        <Ionicons name="chevron-forward" size={22} color={t.muted} />
+      </Pressable>
+
       {!partner && (
         <Card style={{ backgroundColor: t.primarySoft, borderColor: t.primarySoft }}>
           <Text style={{ color: t.text, fontSize: 17, fontWeight: "700" }}>Convide quem divide a casa</Text>
@@ -86,7 +105,19 @@ export default function HouseScreen() {
 
       <Card>
         <Text style={[styles.h2, { color: t.text }]}>{household.name}</Text>
-        <Muted>Você{partner ? ` e ${partner.display_name}` : ", aguardando a outra pessoa"}</Muted>
+        {[me, partner].map((m, i) =>
+          m ? (
+            <View key={m.user_id} style={styles.memberRow}>
+              <Avatar path={m.avatar_path} firstName={m.display_name} lastName={m.last_name} size={36} />
+              <Text style={{ color: t.text, flex: 1 }}>
+                {fullName(m)}
+                {m.user_id === me.user_id ? " (você)" : ""}
+              </Text>
+            </View>
+          ) : (
+            <Muted key={i}>Aguardando a outra pessoa entrar.</Muted>
+          ),
+        )}
       </Card>
 
       <Card>
@@ -96,7 +127,13 @@ export default function HouseScreen() {
         ) : (
           <>
             <Muted>Sem elas você não fica sabendo quando algo for lançado.</Muted>
-            <Button title="Ativar notificações" icon="notifications-outline" onPress={enablePush} />
+            <Button
+              title="Ativar notificações"
+              loadingTitle="Ativando…"
+              icon="notifications-outline"
+              onPress={enablePush}
+              loading={enablingPush}
+            />
           </>
         )}
         {partner && !partner.expo_push_token && (
@@ -107,9 +144,18 @@ export default function HouseScreen() {
       </Card>
 
       <Card>
-        <Field label="Seu nome" value={name} onChangeText={setName} onBlur={saveName} onSubmitEditing={saveName} />
-        {savingName && <Muted>Salvando…</Muted>}
-        <Muted>{session?.user.email}</Muted>
+        <Text style={[styles.h2, { color: t.text }]}>Aparência</Text>
+        <Segmented<ThemePreference>
+          label="Tema"
+          value={preference}
+          onChange={setPreference}
+          options={[
+            { value: "auto", label: "Automático" },
+            { value: "light", label: "Claro" },
+            { value: "dark", label: "Escuro" },
+          ]}
+        />
+        <Muted>No automático, o app acompanha o tema do celular.</Muted>
       </Card>
 
       <View style={{ gap: space.sm }}>
@@ -117,10 +163,24 @@ export default function HouseScreen() {
           title="Sair"
           variant="secondary"
           icon="log-out-outline"
+          loading={signingOut}
+          loadingTitle="Saindo…"
           onPress={() =>
             Alert.alert("Sair da conta?", "Você deixa de receber notificações neste aparelho.", [
               { text: "Cancelar", style: "cancel" },
-              { text: "Sair", style: "destructive", onPress: signOut },
+              {
+                text: "Sair",
+                style: "destructive",
+                onPress: async () => {
+                  setSigningOut(true);
+                  try {
+                    await signOut();
+                  } catch (e) {
+                    setSigningOut(false);
+                    Alert.alert("Não foi possível sair", errorMessage(e));
+                  }
+                },
+              },
             ])
           }
         />
@@ -132,5 +192,14 @@ export default function HouseScreen() {
 const styles = StyleSheet.create({
   container: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 },
   h2: { fontSize: 17, fontWeight: "700" },
+  profileRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: space.md,
+  },
+  memberRow: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44 },
   code: { fontSize: 36, fontWeight: "900", letterSpacing: 8, textAlign: "center", paddingVertical: space.sm },
 });

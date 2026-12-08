@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
@@ -7,12 +8,12 @@ import { Button, Field, Label, Loading, Muted, Segmented } from "@/components/ui
 import { type ExpenseInput, useExpense, useSaveExpense } from "@/hooks/data";
 import { todayISO } from "@/lib/format";
 import { errorMessage } from "@/lib/supabase";
-import { space, useTheme } from "@/lib/theme";
+import { radius, space, useTheme } from "@/lib/theme";
 import { useProfile } from "@/providers/AuthProvider";
 
 /** Criação e edição (com ?id=) de despesa */
 export default function ExpenseForm() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, recorrente } = useLocalSearchParams<{ id?: string; recorrente?: string }>();
   const existing = useExpense(id);
   const t = useTheme();
   const { me, partner } = useProfile();
@@ -29,6 +30,11 @@ export default function ExpenseForm() {
     paid: false,
   });
   const [errors, setErrors] = useState<{ title?: string; amount?: string; general?: string }>({});
+  const [repeats, setRepeats] = useState(recorrente === "1");
+  const [amountVaries, setAmountVaries] = useState(false);
+  const alreadyRecurring = !!existing.data?.recurring_id;
+  const canRepeat = form.kind === "planejada" && !alreadyRecurring;
+  const dueDay = Number(form.due_date.slice(8, 10));
 
   useEffect(() => {
     const e = existing.data;
@@ -55,7 +61,12 @@ export default function ExpenseForm() {
     if (Object.keys(next).length) return;
 
     try {
-      const saved = await save.mutateAsync({ id, input: form, wasPaid: !!existing.data?.paid_at });
+      const saved = await save.mutateAsync({
+        id,
+        input: form,
+        wasPaid: !!existing.data?.paid_at,
+        recurring: canRepeat && repeats ? { amountVaries } : null,
+      });
       if (id) router.back();
       else router.replace(`/expense/${saved.id}`);
     } catch (e) {
@@ -108,6 +119,66 @@ export default function ExpenseForm() {
 
         <DateField label="Vencimento" value={form.due_date} onChange={(v) => set("due_date", v)} />
 
+        {canRepeat && (
+          <View
+            style={[
+              styles.repeatBox,
+              { borderColor: repeats ? t.primary : t.border, backgroundColor: repeats ? t.primarySoft : t.card },
+            ]}
+          >
+            <View style={styles.switchRow}>
+              <Ionicons name="repeat-outline" size={22} color={repeats ? t.primary : t.muted} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: t.text, fontSize: 16, fontWeight: "600" }}>Repete todo mês</Text>
+                <Muted>
+                  {repeats
+                    ? `Vence todo dia ${dueDay}${dueDay > 28 ? " (ou no último dia do mês)" : ""}. Entra sozinha na lista no início de cada mês.`
+                    : "Aluguel, internet, condomínio, escola…"}
+                </Muted>
+              </View>
+              <Switch
+                accessibilityLabel="Repete todo mês"
+                value={repeats}
+                onValueChange={setRepeats}
+                trackColor={{ true: t.primary, false: t.border }}
+              />
+            </View>
+            {repeats && (
+              <View style={[styles.switchRow, styles.subRow, { borderTopColor: t.border }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: t.text, fontSize: 15 }}>O valor muda todo mês</Text>
+                  <Muted>Como luz e água. Nos próximos meses entra "a confirmar".</Muted>
+                </View>
+                <Switch
+                  accessibilityLabel="O valor muda todo mês"
+                  value={amountVaries}
+                  onValueChange={setAmountVaries}
+                  trackColor={{ true: t.primary, false: t.border }}
+                />
+              </View>
+            )}
+          </View>
+        )}
+
+        {alreadyRecurring && (
+          <View style={[styles.repeatBox, { borderColor: t.border, backgroundColor: t.card }]}>
+            <View style={styles.switchRow}>
+              <Ionicons name="repeat-outline" size={22} color={t.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: t.text, fontSize: 16, fontWeight: "600" }}>Conta fixa</Text>
+                <Muted>As mudanças aqui valem só para este mês.</Muted>
+              </View>
+            </View>
+            <Button
+              title="Editar a conta fixa"
+              variant="ghost"
+              onPress={() =>
+                router.push({ pathname: "/recurring/edit", params: { id: existing.data!.recurring_id! } })
+              }
+            />
+          </View>
+        )}
+
         <CategoryPicker value={form.category} onChange={(v) => set("category", v)} />
 
         <View style={styles.switchRow}>
@@ -140,6 +211,7 @@ export default function ExpenseForm() {
 
         <Button
           title={id ? "Salvar alterações" : partner ? `Salvar e avisar ${partner.display_name}` : "Salvar"}
+          loadingTitle="Salvando…"
           onPress={submit}
           loading={save.isPending}
         />
@@ -151,4 +223,6 @@ export default function ExpenseForm() {
 const styles = StyleSheet.create({
   container: { padding: space.lg, gap: space.xl, paddingBottom: space.xxl * 2 },
   switchRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  repeatBox: { borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.sm },
+  subRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md },
 });

@@ -40,7 +40,7 @@ supabase/functions  notify e daily (Deno)
 ### 1. Supabase
 
 1. Crie um projeto em supabase.com.
-2. Em **Authentication > Sign In / Providers > Email**, decida sobre "Confirm email". Desligado é mais simples para uso a dois; ligado, o app avisa para confirmar pelo link.
+2. Em **Authentication > Sign In / Providers > Email**, desligue **Confirm email**. Assim a conta já entra logada ao ser criada. Se ficar ligado, o app avisa para confirmar pelo link.
 3. Em **Database > Extensions**, ative `pg_net` e `pg_cron` (o Vault já vem ativo).
 4. Aplique as migrations (CLI ou cole no SQL Editor, na ordem):
    ```bash

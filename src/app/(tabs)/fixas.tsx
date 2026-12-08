@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { FlatList, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
 import { EmptyState, Fab, Loading, Muted } from "@/components/ui";
 import { useRecurring, useSaveRecurring } from "@/hooks/data";
@@ -16,6 +16,9 @@ export default function RecurringScreen() {
   const save = useSaveRecurring();
 
   if (isPending) return <Loading />;
+
+  // Item cujo interruptor está salvando agora
+  const savingId = save.isPending ? save.variables?.id : undefined;
 
   const active = (data ?? []).filter((r) => r.active);
   const monthlyTotal = active.reduce((s, r) => s + (r.amount_cents ?? 0), 0);
@@ -60,8 +63,10 @@ export default function RecurringScreen() {
                   </Text>
                 </View>
               </Pressable>
+              {savingId === item.id && <ActivityIndicator size="small" color={t.primary} />}
               <Switch
                 accessibilityLabel={`${item.title} ativa`}
+                disabled={savingId === item.id}
                 value={item.active}
                 onValueChange={(v) => toggle(item, v)}
                 trackColor={{ true: t.primary, false: t.border }}
@@ -73,11 +78,14 @@ export default function RecurringScreen() {
           <EmptyState
             icon="repeat-outline"
             title="Nenhuma conta fixa"
-            text="Cadastre aluguel, condomínio, internet, luz. Elas entram sozinhas na lista todo mês."
+            text="Ao lançar uma despesa, ligue Repete todo mês. Ela aparece aqui e entra sozinha na lista nos próximos meses."
           />
         }
       />
-      <Fab label="Nova conta fixa" onPress={() => router.push("/recurring/edit")} />
+      <Fab
+        label="Nova conta fixa"
+        onPress={() => router.push({ pathname: "/expense/new", params: { recorrente: "1" } })}
+      />
     </View>
   );
 }

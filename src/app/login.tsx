@@ -11,6 +11,8 @@ type Mode = "entrar" | "criar";
 export default function Login() {
   const t = useTheme();
   const [mode, setMode] = useState<Mode>("entrar");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -20,6 +22,7 @@ export default function Login() {
   async function submit() {
     setError(null);
     setInfo(null);
+    if (mode === "criar" && !firstName.trim()) return setError("Digite seu nome.");
     if (!email.includes("@")) return setError("Digite um e-mail válido.");
     if (password.length < 6) return setError("A senha precisa ter pelo menos 6 caracteres.");
 
@@ -28,7 +31,10 @@ export default function Login() {
     const { data, error: err } =
       mode === "entrar"
         ? await supabase.auth.signInWithPassword(creds)
-        : await supabase.auth.signUp(creds);
+        : await supabase.auth.signUp({
+            ...creds,
+            options: { data: { first_name: firstName.trim(), last_name: lastName.trim() } },
+          });
     setLoading(false);
 
     if (err) return setError(errorMessage(err));
@@ -59,6 +65,33 @@ export default function Login() {
             ]}
           />
 
+          {mode === "criar" && (
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Field
+                  label="Nome"
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  autoCapitalize="words"
+                  autoComplete="given-name"
+                  textContentType="givenName"
+                  maxLength={40}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Field
+                  label="Sobrenome"
+                  value={lastName}
+                  onChangeText={setLastName}
+                  autoCapitalize="words"
+                  autoComplete="family-name"
+                  textContentType="familyName"
+                  maxLength={60}
+                />
+              </View>
+            </View>
+          )}
+
           <Field
             label="E-mail"
             value={email}
@@ -72,7 +105,10 @@ export default function Login() {
             label="Senha"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            passwordToggle
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType={mode === "entrar" ? "password" : "newPassword"}
             autoComplete={mode === "entrar" ? "current-password" : "new-password"}
             hint={mode === "criar" ? "Mínimo de 6 caracteres" : undefined}
             onSubmitEditing={submit}
@@ -89,7 +125,12 @@ export default function Login() {
             </Text>
           )}
 
-          <Button title={mode === "entrar" ? "Entrar" : "Criar conta"} onPress={submit} loading={loading} />
+          <Button
+            title={mode === "entrar" ? "Entrar" : "Criar conta"}
+            loadingTitle={mode === "entrar" ? "Entrando…" : "Criando conta…"}
+            onPress={submit}
+            loading={loading}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -99,4 +140,5 @@ export default function Login() {
 const styles = StyleSheet.create({
   container: { flexGrow: 1, justifyContent: "center", padding: space.xl, gap: space.xl },
   brand: { fontSize: 34, fontWeight: "900" },
+  row: { flexDirection: "row", gap: space.md },
 });

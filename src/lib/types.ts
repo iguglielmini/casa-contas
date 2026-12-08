@@ -24,6 +24,8 @@ export type Member = {
   household_id: string;
   user_id: string;
   display_name: string;
+  last_name: string | null;
+  avatar_path: string | null;
   expo_push_token: string | null;
 };
 

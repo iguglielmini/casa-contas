@@ -1,5 +1,4 @@
 import Constants from "expo-constants";
-import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
@@ -22,7 +21,7 @@ export type PushStatus = "granted" | "denied" | "unsupported" | "error";
  * Seguro chamar várias vezes: só pergunta ao usuário se ainda não respondeu.
  */
 export async function registerForPush(userId: string, ask = true): Promise<PushStatus> {
-  if (!Device.isDevice) return "unsupported";
+  // Emuladores com imagem Google Play também recebem push, então não bloqueamos por tipo de aparelho
 
   if (Platform.OS === "android") {
     // No Android 13+ o canal precisa existir antes de pedir o token

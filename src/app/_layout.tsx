@@ -8,6 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Loading } from "@/components/ui";
 import { useTheme } from "@/lib/theme";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
+import { ThemePreferenceProvider } from "@/providers/ThemePreferenceProvider";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 2, staleTime: 15_000 } },
@@ -47,6 +48,7 @@ function RootNavigator() {
         <Stack.Screen name="expense/[id]" options={{ title: "Despesa" }} />
         <Stack.Screen name="expense/new" options={{ title: "Nova despesa", presentation: "modal" }} />
         <Stack.Screen name="recurring/edit" options={{ title: "Conta fixa", presentation: "modal" }} />
+        <Stack.Screen name="perfil" options={{ title: "Meu perfil" }} />
       </Stack.Protected>
     </Stack>
   );
@@ -56,12 +58,14 @@ export default function RootLayout() {
   useEffect(() => () => queryClient.clear(), []);
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <StatusBar style="auto" />
-          <RootNavigator />
-        </AuthProvider>
-      </QueryClientProvider>
+      <ThemePreferenceProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <StatusBar style="auto" />
+            <RootNavigator />
+          </AuthProvider>
+        </QueryClientProvider>
+      </ThemePreferenceProvider>
     </SafeAreaProvider>
   );
 }

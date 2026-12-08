@@ -85,6 +85,66 @@ export function useRecurring() {
   });
 }
 
+export function useAvatarUrl(path: string | null | undefined) {
+  return useQuery({
+    queryKey: ["avatar", path],
+    enabled: !!path,
+    staleTime: 30 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage.from("avatars").createSignedUrl(path!, 3600);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, firstName, lastName }: { userId: string; firstName: string; lastName: string }) => {
+      const { error } = await supabase
+        .from("members")
+        .update({ display_name: firstName.trim(), last_name: lastName.trim() || null })
+        .eq("user_id", userId);
+      if (error) throw error;
+      // Mantém os metadados da conta em dia (usados no cadastro e onboarding)
+      await supabase.auth.updateUser({ data: { first_name: firstName.trim(), last_name: lastName.trim() } });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["profile"] }),
+  });
+}
+
+export function useSetAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      currentPath,
+      file,
+    }: {
+      userId: string;
+      currentPath: string | null;
+      file: { uri: string; mimeType?: string | null } | null;
+    }) => {
+      let path: string | null = null;
+      if (file) {
+        const ext = file.mimeType === "image/png" ? "png" : "jpg";
+        // Nome novo a cada troca: evita cache da foto antiga
+        path = `${userId}/${Date.now()}.${ext}`;
+        const body = await (await fetch(file.uri)).arrayBuffer();
+        const { error } = await supabase.storage
+          .from("avatars")
+          .upload(path, body, { contentType: file.mimeType ?? "image/jpeg" });
+        if (error) throw error;
+      }
+      const { error } = await supabase.from("members").update({ avatar_path: path }).eq("user_id", userId);
+      if (error) throw error;
+      if (currentPath) await supabase.storage.from("avatars").remove([currentPath]);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["profile"] }),
+  });
+}
+
 export function useReceiptUrl(path: string | null | undefined) {
   return useQuery({
     queryKey: ["receipt", path],
@@ -159,8 +219,20 @@ function useInvalidateExpenses() {
 export function useSaveExpense() {
   const { household } = useProfile();
   const invalidate = useInvalidateExpenses();
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, input, wasPaid }: { id?: string; input: ExpenseInput; wasPaid?: boolean }) => {
+    mutationFn: async ({
+      id,
+      input,
+      wasPaid,
+      recurring,
+    }: {
+      id?: string;
+      input: ExpenseInput;
+      wasPaid?: boolean;
+      /** "Repete todo mês": transforma a despesa em conta fixa */
+      recurring?: { amountVaries: boolean } | null;
+    }) => {
       const { paid, ...fields } = input;
       // Só mexe em paid_at quando o estado muda, para não sobrescrever a data original
       const row: Record<string, unknown> = { ...fields, title: fields.title.trim(), household_id: household.id };
@@ -171,9 +243,22 @@ export function useSaveExpense() {
         : supabase.from("expenses").insert(row);
       const { data, error } = await query.select().single();
       if (error) throw error;
-      return data as Expense;
+      let saved = data as Expense;
+
+      if (recurring && !saved.recurring_id) {
+        const { data: linked, error: recError } = await supabase.rpc("make_expense_recurring", {
+          p_expense_id: saved.id,
+          p_amount_varies: recurring.amountVaries,
+        });
+        if (recError) throw recError;
+        saved = linked as Expense;
+      }
+      return saved;
     },
-    onSuccess: (e) => invalidate(e.id),
+    onSuccess: (e) => {
+      invalidate(e.id);
+      if (e.recurring_id) qc.invalidateQueries({ queryKey: ["recurring"] });
+    },
   });
 }
 

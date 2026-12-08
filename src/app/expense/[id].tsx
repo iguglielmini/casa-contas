@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Badge, Button, Card, EmptyState, IconButton, Loading, Muted } from "@/components/ui";
@@ -27,6 +28,8 @@ export default function ExpenseDetail() {
   const remove = useDeleteExpense();
   const setReceipt = useSetReceipt();
   const receiptUrl = useReceiptUrl(expense?.receipt_path);
+  // De onde veio o comprovante em envio, para o loading aparecer no botão certo
+  const [uploadingFrom, setUploadingFrom] = useState<"camera" | "library" | null>(null);
 
   if (isPending) return <Loading />;
   if (!expense) {
@@ -58,9 +61,13 @@ export default function ExpenseDetail() {
     if (result.canceled || !expense) return;
 
     const asset = result.assets[0];
+    setUploadingFrom(source);
     setReceipt.mutate(
       { expense, file: { uri: asset.uri, mimeType: asset.mimeType } },
-      { onError: (e) => Alert.alert("Não foi possível enviar", errorMessage(e)) },
+      {
+        onError: (e) => Alert.alert("Não foi possível enviar", errorMessage(e)),
+        onSettled: () => setUploadingFrom(null),
+      },
     );
   }
 
@@ -89,9 +96,16 @@ export default function ExpenseDetail() {
               <IconButton
                 icon="create-outline"
                 label="Editar despesa"
+                disabled={remove.isPending}
                 onPress={() => router.push({ pathname: "/expense/new", params: { id: expense.id } })}
               />
-              <IconButton icon="trash-outline" label="Excluir despesa" color={t.danger} onPress={confirmDelete} />
+              <IconButton
+                icon="trash-outline"
+                label={remove.isPending ? "Excluindo despesa" : "Excluir despesa"}
+                color={t.danger}
+                loading={remove.isPending}
+                onPress={confirmDelete}
+              />
             </View>
           ),
         }}
@@ -150,8 +164,14 @@ export default function ExpenseDetail() {
               </Pressable>
               <Button
                 title="Remover comprovante"
+                loadingTitle="Removendo…"
                 variant="ghost"
-                onPress={() => setReceipt.mutate({ expense, file: null })}
+                onPress={() =>
+                  setReceipt.mutate(
+                    { expense, file: null },
+                    { onError: (e) => Alert.alert("Não foi possível remover", errorMessage(e)) },
+                  )
+                }
                 loading={setReceipt.isPending}
               />
             </>
@@ -159,18 +179,22 @@ export default function ExpenseDetail() {
             <View style={styles.receiptActions}>
               <Button
                 title="Tirar foto"
+                loadingTitle="Enviando…"
                 icon="camera-outline"
                 variant="secondary"
                 onPress={() => pick("camera")}
-                loading={setReceipt.isPending}
+                loading={uploadingFrom === "camera"}
+                disabled={uploadingFrom === "library"}
                 style={{ flex: 1 }}
               />
               <Button
                 title="Galeria"
+                loadingTitle="Enviando…"
                 icon="image-outline"
                 variant="secondary"
                 onPress={() => pick("library")}
-                disabled={setReceipt.isPending}
+                loading={uploadingFrom === "library"}
+                disabled={uploadingFrom === "camera"}
                 style={{ flex: 1 }}
               />
             </View>
@@ -181,9 +205,15 @@ export default function ExpenseDetail() {
           title={paid ? "Desmarcar pagamento" : "Marcar como paga"}
           icon={paid ? "arrow-undo-outline" : "checkmark-circle-outline"}
           variant={paid ? "secondary" : "primary"}
-          disabled={!paid && expense.amount_cents == null}
+          disabled={(!paid && expense.amount_cents == null) || remove.isPending}
+          loading={togglePaid.isPending}
+          loadingTitle={paid ? "Desmarcando…" : "Registrando pagamento…"}
           accessibilityHint={!paid && expense.amount_cents == null ? "Defina o valor antes de marcar como paga" : undefined}
-          onPress={() => togglePaid.mutate(expense)}
+          onPress={() =>
+            togglePaid.mutate(expense, {
+              onError: (e) => Alert.alert("Não foi possível atualizar", errorMessage(e)),
+            })
+          }
         />
         {!paid && expense.amount_cents == null && (
           <Button
